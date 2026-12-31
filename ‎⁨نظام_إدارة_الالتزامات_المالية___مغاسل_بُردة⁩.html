@@ -1,0 +1,1555 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>نظام إدارة الالتزامات المالية المجدولة – مغاسل بُردة</title>
+
+  <!-- Google Font: IBM Plex Sans Arabic -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"IBM Plex Sans Arabic"', 'sans-serif'],
+          },
+          colors: {
+            burdah: {
+              50: '#F2F9EC',
+              100: '#E2F2D3',
+              200: '#C6E5A7',
+              300: '#A8D67C',
+              400: '#8AC25A', // Primary Brand Green from Logo
+              500: '#7BB348',
+              600: '#669B37',
+              700: '#4F7A2A',
+              800: '#3D5F21',
+              900: '#2E471A',
+            },
+            slatebrand: {
+              50: '#F7F9F8',
+              100: '#ECEFEE',
+              200: '#D8DDDB',
+              300: '#B7BFC0',
+              400: '#8F9693',
+              500: '#6E7371', // Neutral Charcoal Grey from Logo
+              600: '#5A5F5D',
+              700: '#444847',
+              800: '#2F3332',
+              900: '#1C1F1E',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <!-- SheetJS (xlsx) for Excel Export -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'IBM Plex Sans Arabic', sans-serif;
+      background-color: #F7F9F8;
+      color: #2F3332;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #F2F4F3; }
+    ::-webkit-scrollbar-thumb { background: #C6CECB; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #8AC25A; }
+
+    /* Smooth animations */
+    .fade-in { animation: fadeIn 0.25s ease-out; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Print / PDF Styles */
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #FFFFFF !important; }
+      .print-full { width: 100% !important; max-width: 100% !important; margin: 0 !important; padding: 0 !important; box-shadow: none !important; }
+      .card-shadow { box-shadow: none !important; border: 1px solid #E2E6E4 !important; }
+    }
+
+    .card-shadow {
+      box-shadow: 0 2px 12px rgba(47, 51, 50, 0.04);
+    }
+    .card-shadow-hover:hover {
+      box-shadow: 0 8px 24px rgba(123, 179, 72, 0.12);
+      transform: translateY(-2px);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Loading Overlay -->
+  <div id="loadingOverlay" class="fixed inset-0 bg-white/90 backdrop-blur-sm z-[100] flex flex-col items-center justify-center gap-4">
+    <div class="w-16 h-16 rounded-2xl bg-burdah-50 flex items-center justify-center animate-pulse">
+      <svg viewBox="0 0 80 96" class="w-10 h-10" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M22 24C22 14 58 14 58 24V44" stroke="#8AC25A" stroke-width="5" stroke-linecap="round"/>
+        <circle cx="34" cy="11" r="3" fill="#8AC25A"/>
+        <circle cx="46" cy="11" r="3" fill="#8AC25A"/>
+        <path d="M35 37C35 32 45 32 45 37C45 41 40 43 40 46" stroke="#8AC25A" stroke-width="4.5" stroke-linecap="round"/>
+        <path d="M12 52C28 45 52 45 68 52" stroke="#8AC25A" stroke-width="5" stroke-linecap="round"/>
+        <path d="M22 58V68C22 80 58 80 58 68V58" stroke="#8AC25A" stroke-width="5" stroke-linecap="round"/>
+        <circle cx="40" cy="88" r="3.5" fill="#8AC25A"/>
+      </svg>
+    </div>
+    <p class="text-slatebrand-600 font-medium text-sm">جاري تحميل نظام مغاسل بُردة...</p>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-5 left-5 z-[90] flex flex-col gap-2 max-w-sm w-full px-4 pointer-events-none no-print"></div>
+
+  <!-- Top Navigation Bar -->
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slatebrand-100 no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-20 gap-3">
+        <!-- Right: Logo & Brand Title -->
+        <div class="flex items-center gap-3 cursor-pointer shrink-0" onclick="window.app.navigate('home')">
+          <!-- Inline SVG Logo recreating attached Burdah Laundry logo -->
+          <div class="flex items-center gap-2.5 bg-white py-1">
+            <svg viewBox="0 0 80 96" class="w-10 h-12 shrink-0" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="شعار مغاسل بردة">
+              <circle cx="34" cy="9" r="3.2" fill="#95C563"/>
+              <circle cx="46" cy="9" r="3.2" fill="#95C563"/>
+              <path d="M21 44V30C21 15 59 15 59 30V44" stroke="#95C563" stroke-width="5.2" stroke-linecap="round"/>
+              <path d="M33 36.5C33 30.5 47 30.5 47 36.5C47 41.2 40 42.5 40 46.5" stroke="#95C563" stroke-width="4.8" stroke-linecap="round"/>
+              <path d="M9 52.5C26 44.5 54 44.5 71 52.5" stroke="#95C563" stroke-width="5.2" stroke-linecap="round"/>
+              <path d="M21 57V66C21 82 59 82 59 66V57" stroke="#95C563" stroke-width="5.2" stroke-linecap="round"/>
+              <circle cx="40" cy="87.5" r="3.6" fill="#95C563"/>
+            </svg>
+            <div class="leading-tight">
+              <div class="text-xl font-bold text-slatebrand-600 tracking-tight">مغاسل بُردة</div>
+              <div class="text-[10px] font-semibold tracking-[0.14em] text-slatebrand-400 uppercase">BURDAH LAUNDRY</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Center: Desktop Navigation Tabs -->
+        <nav class="hidden md:flex items-center gap-1 bg-slatebrand-50 p-1.5 rounded-2xl border border-slatebrand-100">
+          <button onclick="window.app.navigate('home')" data-nav="home" class="nav-btn px-4 py-2 rounded-xl text-sm font-semibold transition-all flex items-center gap-2">
+            <i data-lucide="layout-dashboard" class="w-4 h-4"></i> الرئيسية
+          </button>
+          <button onclick="window.app.navigate('all')" data-nav="all" class="nav-btn px-4 py-2 rounded-xl text-sm font-semibold transition-all flex items-center gap-2">
+            <i data-lucide="list-checks" class="w-4 h-4"></i> جميع الالتزامات
+          </button>
+          <button onclick="window.app.navigate('reports')" data-nav="reports" class="nav-btn px-4 py-2 rounded-xl text-sm font-semibold transition-all flex items-center gap-2">
+            <i data-lucide="bar-chart-3" class="w-4 h-4"></i> التقارير المالية
+          </button>
+          <button onclick="window.app.navigate('settings')" data-nav="settings" class="nav-btn px-4 py-2 rounded-xl text-sm font-semibold transition-all flex items-center gap-2">
+            <i data-lucide="settings" class="w-4 h-4"></i> الإعدادات
+          </button>
+        </nav>
+
+        <!-- Left: Action Buttons (Add, Notifications, Settings) -->
+        <div class="flex items-center gap-2 shrink-0">
+          <button onclick="window.app.openObligationModal()" class="bg-burdah-400 hover:bg-burdah-600 text-white px-3.5 sm:px-4 py-2.5 rounded-xl text-sm font-semibold transition-all shadow-sm hover:shadow flex items-center gap-2">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">إضافة التزام مالي</span>
+          </button>
+
+          <!-- Notifications Dropdown -->
+          <div class="relative" id="notifWrapper">
+            <button onclick="window.app.toggleNotifications()" class="relative p-2.5 rounded-xl bg-slatebrand-50 hover:bg-burdah-50 text-slatebrand-600 hover:text-burdah-600 transition-colors border border-slatebrand-100" title="الإشعارات">
+              <i data-lucide="bell" class="w-5 h-5"></i>
+              <span id="notifBadge" class="hidden absolute -top-1 -left-1 min-w-[20px] h-5 px-1 rounded-full bg-red-500 text-white text-[11px] font-bold flex items-center justify-center shadow-sm">0</span>
+            </button>
+            <div id="notifDropdown" class="hidden absolute left-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-xl border border-slatebrand-100 z-50 overflow-hidden">
+              <div class="p-3.5 border-b border-slatebrand-100 flex items-center justify-between bg-slatebrand-50/70">
+                <span class="font-bold text-sm text-slatebrand-700">تنبيهات الاستحقاق</span>
+                <span id="notifCountText" class="text-xs font-medium text-slatebrand-500">0 تنبيه</span>
+              </div>
+              <div id="notifList" class="max-h-80 overflow-y-auto divide-y divide-slatebrand-100"></div>
+            </div>
+          </div>
+
+          <button onclick="window.app.navigate('settings')" class="p-2.5 rounded-xl bg-slatebrand-50 hover:bg-burdah-50 text-slatebrand-600 hover:text-burdah-600 transition-colors border border-slatebrand-100 md:hidden" title="الإعدادات">
+            <i data-lucide="settings" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile Bottom-ish Navigation Row -->
+      <div class="flex md:hidden items-center gap-1 pb-3 overflow-x-auto no-scrollbar">
+        <button onclick="window.app.navigate('home')" data-nav="home" class="nav-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5">
+          <i data-lucide="layout-dashboard" class="w-3.5 h-3.5"></i> الرئيسية
+        </button>
+        <button onclick="window.app.navigate('all')" data-nav="all" class="nav-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5">
+          <i data-lucide="list-checks" class="w-3.5 h-3.5"></i> جميع الالتزامات
+        </button>
+        <button onclick="window.app.navigate('reports')" data-nav="reports" class="nav-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5">
+          <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i> التقارير
+        </button>
+        <button onclick="window.app.navigate('settings')" data-nav="settings" class="nav-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5">
+          <i data-lucide="settings" class="w-3.5 h-3.5"></i> الإعدادات
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Area -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 print-full">
+    <div id="pageContent" class="fade-in"></div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-slatebrand-100 bg-white py-4 mt-10 no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slatebrand-400">
+      <div>© <span id="currentYear">2026</span> مغاسل بُردة (BURDAH LAUNDRY) – نظام إدارة الالتزامات المالية المجدولة</div>
+      <div class="flex items-center gap-3">
+        <span id="connectionStatus" class="flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-burdah-400"></span> متصل بقاعدة البيانات
+        </span>
+        <span>بتوقيت المملكة العربية السعودية (Asia/Riyadh)</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ================= MODALS ================= -->
+
+  <!-- Add / Edit Obligation Modal -->
+  <div id="obligationModal" class="hidden fixed inset-0 z-50 bg-slatebrand-900/45 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto no-print">
+    <div class="bg-white rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden my-auto fade-in">
+      <div class="px-6 py-4 border-b border-slatebrand-100 flex items-center justify-between bg-slatebrand-50/70">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-burdah-100 text-burdah-600 flex items-center justify-center">
+            <i data-lucide="file-plus-2" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 id="obModalTitle" class="font-bold text-slatebrand-800 text-base">إضافة التزام مالي جديد</h3>
+            <p class="text-xs text-slatebrand-400">سيتم جدولة الدفعات تلقائياً وحفظها بشكل دائم</p>
+          </div>
+        </div>
+        <button onclick="window.app.closeModal('obligationModal')" class="p-2 rounded-xl hover:bg-slatebrand-100 text-slatebrand-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="obligationForm" onsubmit="window.app.submitObligation(event)" class="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
+        <input type="hidden" id="obEditMode" value="create" />
+        <input type="hidden" id="obEditMasterId" value="" />
+        <input type="hidden" id="obEditInstallmentId" value="" />
+
+        <!-- Edit Scope Selector (Only visible when editing a recurring installment) -->
+        <div id="editScopeBox" class="hidden bg-burdah-50 border border-burdah-200 rounded-2xl p-4">
+          <p class="text-xs font-bold text-burdah-800 mb-2">نطاق التعديل على هذا الالتزام المتكرر:</p>
+          <div class="flex flex-col sm:flex-row gap-3">
+            <label class="flex items-center gap-2 text-sm text-slatebrand-700 cursor-pointer">
+              <input type="radio" name="editScope" value="single" checked class="accent-burdah-500 w-4 h-4" />
+              <span>تعديل <strong>هذه الدفعة فقط</strong></span>
+            </label>
+            <label class="flex items-center gap-2 text-sm text-slatebrand-700 cursor-pointer">
+              <input type="radio" name="editScope" value="future" class="accent-burdah-500 w-4 h-4" />
+              <span>تعديل <strong>جميع الدفعات القادمة</strong> (وغير المسددة)</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-bold text-slatebrand-600 mb-1.5">اسم الالتزام <span class="text-red-500">*</span></label>
+            <input type="text" id="obName" required placeholder="مثال: راتب محمد أحمد / إيجار فرع الياسمين / فاتورة الكهرباء" class="w-full px-3.5 py-2.5 rounded-xl border border-slatebrand-200 focus:border-burdah-400 focus:ring-2 focus:ring-burdah-100 outline-none text-sm" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slatebrand-600 mb-1.5">نوع الالتزام / التصنيف <span class="text-red-500">*</span></label>
+            <select id="obCategory" required class="w-full px-3.5 py-2.5 rounded-xl border border-slatebrand-200 focus:border-burdah-400 focus:ring-2 focus:ring-burdah-100 outline-none text-sm bg-white"></select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slatebrand-600 mb-1.5">الفرع المرتبط <span class="text-red-500">*</span></label>
+            <select id="obBranch" required class="w-full px-3.5 py-2.5 rounded-xl border border-slatebrand-200 focus:border-burdah-400 focus:ring-2 focus:ring-burdah-100 outline-none text-sm bg-white"></select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slatebrand-600 mb-1.5">المبلغ (ريال سعودي) <span class="text-red-500">*</span></label>
+            <div class="relative">
+              <input type="number" id="obAmount" required min="0.01" step="0.01" placeholder="0.00" class="w-full px-3.5 py-2.5 pl-12 rounded-xl border border-slatebrand-200 focus:border-burdah-400 focus:ring-2 focus:ring-burdah-100 outline-none text-sm font-semibold" />
+              <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slatebrand-400">ر.س</span>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slatebrand-600 mb-1.5">تاريخ الاستحقاق القادم <span class="text-red-500">*</span></label>
+            <input type="date" id="obDueDate" required class="w-full px-3.5 py-2.5 rounded-xl border border-slatebrand-200 focus:border-burdah-400 focus:ring-2 focus:ring-burdah-100 outline-none text-sm" />
+          </div>
+        </div>
+
+        <!-- Recurrence Section -->
+        <div id="recurrenceSection" class="bg-slatebrand-50 rounded-2xl p-4 border border-slatebrand-100 space-y-3">
+          <div class="flex items-center justify-between">
+            <label class="text-sm font-bold text-slatebrand-700 flex items-center gap-2">
+              <i data-lucide="repeat" class="w-4 h-4 text-burdah-500"></i>
+              هل الالتزام متكرر؟
+            </label>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input type="checkbox" id="obIsRecurring" onchange="window.app.toggleRecurrenceFields()" class="sr-only peer" />
+              <div class="w-11 h-6 bg-slatebrand-200 rounded-full peer peer-checked:bg-burdah-400 transition-colors after:content-[''] after:absolute after:top-[2px] after:right-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:-translate-x-5"></div>
+            </label>
+          </div>
+
+          <div id="recurrenceFields" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slatebrand-200/70">
+            <div>
+              <label class="block text-xs font-bold text-slatebrand-600 mb-1.5">طريقة التكرار</label>
+              <select id="obRecurrenceType" onchange="window.app.toggleCustomRecurrence()" class="w-full px-3 py-2 rounded-xl border border-slatebrand-200 bg-white text-sm outline-none focus:border-burdah-400">
+                <option value="monthly">شهرياً</option>
+                <option value="daily">يومياً</option>
+                <option value="weekly">أسبوعياً</option>
+                <option value="bimonthly">كل شهرين</option>
+                <option value="quarterly">كل ثلاثة أشهر</option>
+                <option value="semiannual">كل ستة أشهر</option>
+                <option value="yearly">سنوياً</option>
+                <option value="biennial">كل سنتين</option>
+                <option value="custom">تكرار مخصص (عدد أيام)</option>
+              </select>
+            </div>
+            <div id="customDaysWrapper" class="hidden">
+              <label class="block text-xs font-bold text-slatebrand-600 mb-1.5">كل كم يوم؟</label>
+              <input type="number" id="obCustomDays" min="1" value="30" class="w-full px-3 py-2 rounded-xl border border-slatebrand-200 bg-white text-sm outline-none focus:border-burdah-400" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slatebrand-600 mb-1.5">عدد الدفعات المراد توليدها تلقائياً</label>
+              <input type="number" id="obInstallmentCount" min="2" max="36" value="12" class="w-full px-3 py-2 rounded-xl border border-slatebrand-200 bg-white text-sm outline-none focus:border-burdah-400" />
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slatebrand-600 mb-1.5">وصف أو ملاحظات إضافية</label>
+          <textarea id="obNotes" rows="2" placeholder="رقم العقد، رقم الحساب، تفاصيل إضافية..." class="w-full px-3.5 py-2.5 rounded-xl border border-slatebrand-200 focus:border-burdah-400 focus:ring-2 focus:ring-burdah-100 outline-none text-sm"></textarea>
+        </div>
+
+        <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-slatebrand-100">
+          <button type="button" onclick="window.app.closeModal('obligationModal')" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-slatebrand-600 hover:bg-slatebrand-100 transition-colors">إلغاء</button>
+          <button type="submit" id="obSubmitBtn" class="px-6 py-2.5 rounded-xl text-sm font-bold bg-burdah-400 hover:bg-burdah-600 text-white transition-all shadow-sm flex items-center gap-2">
+            <i data-lucide="check" class="w-4 h-4"></i> حفظ الالتزام
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Schedule Modal (View all installments of a master obligation) -->
+  <div id="scheduleModal" class="hidden fixed inset-0 z-50 bg-slatebrand-900/45 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-3xl shadow-2xl w-full max-w-3xl overflow-hidden fade-in max-h-[85vh] flex flex-col">
+      <div class="px-6 py-4 border-b border-slatebrand-100 flex items-center justify-between bg-slatebrand-50/70">
+        <div>
+          <h3 id="scheduleModalTitle" class="font-bold text-slatebrand-800 text-base">جدول دفعات الالتزام</h3>
+          <p id="scheduleModalSub" class="text-xs text-slatebrand-500 mt-0.5"></p>
+        </div>
+        <button onclick="window.app.closeModal('scheduleModal')" class="p-2 rounded-xl hover:bg-slatebrand-100 text-slatebrand-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="scheduleModalBody" class="p-6 overflow-y-auto space-y-2.5"></div>
+    </div>
+  </div>
+
+  <!-- Confirm Modal (Safe Archive / Delete replacement for native confirm) -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-[70] bg-slatebrand-900/45 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md p-6 fade-in text-center">
+      <div class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto mb-3">
+        <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+      </div>
+      <h3 id="confirmTitle" class="font-bold text-slatebrand-800 text-base mb-1.5">تأكيد الإجراء</h3>
+      <p id="confirmMessage" class="text-sm text-slatebrand-500 mb-6"></p>
+      <div class="flex items-center justify-center gap-3">
+        <button onclick="window.app.closeModal('confirmModal')" class="flex-1 px-4 py-2.5 rounded-xl text-sm font-semibold bg-slatebrand-100 text-slatebrand-600 hover:bg-slatebrand-200 transition-colors">إلغاء</button>
+        <button id="confirmActionBtn" class="flex-1 px-4 py-2.5 rounded-xl text-sm font-bold bg-amber-500 hover:bg-amber-600 text-white transition-colors">تأكيد</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= APPLICATION & FIREBASE LOGIC ================= -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // Environment variables for Firebase
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'burdah-laundry-finance';
+    const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let isLocalFallback = false;
+
+    // App State
+    const state = {
+      route: 'home',
+      activeBranchId: null,
+      branches: [],
+      categories: [],
+      obligations: [],
+      installments: [],
+      logs: [],
+      settings: { alertDays: 30, userName: 'المدير المالي' },
+      filters: {
+        all: { search: '', branchId: '', categoryId: '', status: '', fromDate: '', toDate: '' },
+        logs: { search: '', branchId: '', action: '', date: '' },
+        reports: { fromDate: '', toDate: '', branchId: '' }
+      },
+      charts: { branch: null, category: null, status: null }
+    };
+
+    const DEFAULT_CATEGORIES = [
+      { name: 'الرواتب', icon: 'users', color: '#8AC25A' },
+      { name: 'الإيجارات', icon: 'building-2', color: '#3B82F6' },
+      { name: 'فواتير الكهرباء', icon: 'zap', color: '#F59E0B' },
+      { name: 'فواتير المياه', icon: 'droplets', color: '#06B6D4' },
+      { name: 'الإنترنت والاتصالات', icon: 'wifi', color: '#8B5CF6' },
+      { name: 'تجديد الإقامات', icon: 'id-card', color: '#EC4899' },
+      { name: 'تجديد الرخص والتصاريح', icon: 'file-badge', color: '#14B8A6' },
+      { name: 'الصيانة', icon: 'wrench', color: '#F97316' },
+      { name: 'اشتراكات الخدمات', icon: 'layers', color: '#6366F1' },
+      { name: 'مصروفات أخرى', icon: 'receipt', color: '#6E7371' }
+    ];
+
+    const RECURRENCE_LABELS = {
+      none: 'غير متكرر',
+      daily: 'يومياً',
+      weekly: 'أسبوعياً',
+      monthly: 'شهرياً',
+      bimonthly: 'كل شهرين',
+      quarterly: 'كل 3 أشهر',
+      semiannual: 'كل 6 أشهر',
+      yearly: 'سنوياً',
+      biennial: 'كل سنتين',
+      custom: 'تكرار مخصص'
+    };
+
+    // ================= DATE & FORMAT HELPERS (Asia/Riyadh) =================
+    function getTodayRiyadh() {
+      const formatter = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Riyadh',
+        year: 'numeric', month: '2-digit', day: '2-digit'
+      });
+      return formatter.format(new Date()); // YYYY-MM-DD
+    }
+
+    function formatDateTimeRiyadh(isoStr) {
+      if (!isoStr) return '-';
+      try {
+        return new Intl.DateTimeFormat('ar-SA', {
+          timeZone: 'Asia/Riyadh',
+          calendar: 'gregory',
+          year: 'numeric', month: '2-digit', day: '2-digit',
+          hour: '2-digit', minute: '2-digit'
+        }).format(new Date(isoStr));
+      } catch {
+        return isoStr;
+      }
+    }
+
+    function formatDateDisplay(dateStr) {
+      if (!dateStr) return '-';
+      const [y, m, d] = dateStr.split('-');
+      return `${d}/${m}/${y}`;
+    }
+
+    function formatSAR(num) {
+      const val = Number(num || 0);
+      return `${val.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ر.س`;
+    }
+
+    function diffDays(dateA, dateB) {
+      const a = new Date(dateA + 'T00:00:00');
+      const b = new Date(dateB + 'T00:00:00');
+      return Math.round((a - b) / (1000 * 60 * 60 * 24));
+    }
+
+    function addMonthsSafe(dateStr, months) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dt = new Date(y, m - 1 + months, 1);
+      const lastDay = new Date(dt.getFullYear(), dt.getMonth() + 1, 0).getDate();
+      dt.setDate(Math.min(d, lastDay));
+      const ry = dt.getFullYear();
+      const rm = String(dt.getMonth() + 1).padStart(2, '0');
+      const rd = String(dt.getDate()).padStart(2, '0');
+      return `${ry}-${rm}-${rd}`;
+    }
+
+    function addDaysSafe(dateStr, days) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      dt.setDate(dt.getDate() + days);
+      const ry = dt.getFullYear();
+      const rm = String(dt.getMonth() + 1).padStart(2, '0');
+      const rd = String(dt.getDate()).padStart(2, '0');
+      return `${ry}-${rm}-${rd}`;
+    }
+
+    function generateRecurrenceDates(startDate, type, customDays, count) {
+      const dates = [];
+      for (let i = 0; i < count; i++) {
+        if (i === 0) { dates.push(startDate); continue; }
+        if (type === 'daily') dates.push(addDaysSafe(startDate, i));
+        else if (type === 'weekly') dates.push(addDaysSafe(startDate, i * 7));
+        else if (type === 'monthly') dates.push(addMonthsSafe(startDate, i));
+        else if (type === 'bimonthly') dates.push(addMonthsSafe(startDate, i * 2));
+        else if (type === 'quarterly') dates.push(addMonthsSafe(startDate, i * 3));
+        else if (type === 'semiannual') dates.push(addMonthsSafe(startDate, i * 6));
+        else if (type === 'yearly') dates.push(addMonthsSafe(startDate, i * 12));
+        else if (type === 'biennial') dates.push(addMonthsSafe(startDate, i * 24));
+        else if (type === 'custom') dates.push(addDaysSafe(startDate, i * Math.max(1, Number(customDays || 30))));
+        else dates.push(startDate);
+      }
+      return [...new Set(dates)];
+    }
+
+    // Compute dynamic status for an installment (never auto-mark as paid!)
+    function getInstallmentStatus(inst) {
+      if (inst.archived) return { key: 'archived', label: 'مؤرشف / ملغي', badge: 'bg-slatebrand-100 text-slatebrand-500 border-slatebrand-200', border: 'border-r-slatebrand-300' };
+      if (inst.isPaid) return { key: 'paid', label: 'تم السداد', badge: 'bg-burdah-50 text-burdah-700 border-burdah-200', border: 'border-r-burdah-400' };
+      const today = getTodayRiyadh();
+      const d = diffDays(inst.dueDate, today);
+      if (d < 0) return { key: 'overdue', label: `متأخر (${Math.abs(d)} يوم)`, badge: 'bg-red-50 text-red-700 border-red-200', border: 'border-r-red-500' };
+      if (d === 0) return { key: 'due', label: 'مستحق اليوم', badge: 'bg-amber-50 text-amber-700 border-amber-200', border: 'border-r-amber-500' };
+      if (d <= 7) return { key: 'due', label: `مستحق خلال ${d} أيام`, badge: 'bg-amber-50 text-amber-700 border-amber-200', border: 'border-r-amber-400' };
+      return { key: 'upcoming', label: 'غير مستحق بعد', badge: 'bg-sky-50 text-sky-700 border-sky-200', border: 'border-r-sky-400' };
+    }
+
+    function getBranchName(id) {
+      return state.branches.find(b => b.id === id)?.name || 'فرع غير محدد';
+    }
+    function getCategory(id) {
+      return state.categories.find(c => c.id === id) || { name: 'عام', icon: 'receipt', color: '#6E7371' };
+    }
+
+    // ================= TOAST & CONFIRM =================
+    function showToast(msg, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const colors = type === 'error'
+        ? 'bg-red-600 text-white'
+        : type === 'info'
+          ? 'bg-slatebrand-700 text-white'
+          : 'bg-burdah-500 text-white';
+      el.className = `${colors} px-4 py-3 rounded-2xl shadow-lg text-sm font-semibold flex items-center gap-2.5 pointer-events-auto fade-in`;
+      el.innerHTML = `<i data-lucide="${type === 'error' ? 'alert-circle' : type === 'info' ? 'info' : 'check-circle-2'}" class="w-4 h-4 shrink-0"></i><span>${msg}</span>`;
+      container.appendChild(el);
+      lucide.createIcons();
+      setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.3s'; setTimeout(() => el.remove(), 300); }, 3200);
+    }
+
+    function openConfirm(title, message, onConfirm) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      const btn = document.getElementById('confirmActionBtn');
+      const newBtn = btn.cloneNode(true);
+      btn.parentNode.replaceChild(newBtn, btn);
+      newBtn.addEventListener('click', async () => {
+        window.app.closeModal('confirmModal');
+        await onConfirm();
+      });
+      document.getElementById('confirmModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    // ================= FIRESTORE DATA LAYER =================
+    function colRef(name) {
+      return collection(db, 'artifacts', appId, 'public', 'data', name);
+    }
+    function docRef(name, id) {
+      return doc(db, 'artifacts', appId, 'public', 'data', name, id);
+    }
+
+    async function addLog(actionType, details) {
+      const entry = {
+        actionType,
+        obligationName: details.obligationName || '-',
+        amount: Number(details.amount || 0),
+        branchId: details.branchId || '',
+        branchName: details.branchName || (details.branchId ? getBranchName(details.branchId) : '-'),
+        categoryName: details.categoryName || '-',
+        userName: state.settings.userName || 'المدير المالي',
+        timestamp: new Date().toISOString()
+      };
+      if (isLocalFallback) {
+        state.logs.unshift({ id: 'log_' + Date.now() + Math.random().toString(36).slice(2, 6), ...entry });
+        renderCurrentPage();
+        return;
+      }
+      if (!currentUser) return;
+      await addDoc(colRef('activity_logs'), entry);
+    }
+
+    async function seedInitialData() {
+      // No default/sample data will be seeded.
+      // Only ensure the general settings document exists if not yet created.
+      const settingsSnap = await getDoc(docRef('settings', 'general'));
+      if (!settingsSnap.exists()) {
+        await setDoc(docRef('settings', 'general'), { alertDays: 30, userName: 'المدير المالي' });
+      }
+    }
+
+    // ================= NOTIFICATIONS =================
+    function getDueWindowInstallments() {
+      const today = getTodayRiyadh();
+      const alertDays = Number(state.settings.alertDays || 30);
+      return state.installments
+        .filter(inst => !inst.archived)
+        .filter(inst => {
+          const d = diffDays(inst.dueDate, today);
+          // Show unpaid overdue OR anything within the alert window
+          if (!inst.isPaid && d < 0) return true;
+          return d >= 0 && d <= alertDays;
+        })
+        .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+    }
+
+    function updateNotifications() {
+      const today = getTodayRiyadh();
+      const urgent = state.installments
+        .filter(i => !i.archived && !i.isPaid && diffDays(i.dueDate, today) <= 7)
+        .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+
+      const badge = document.getElementById('notifBadge');
+      const countText = document.getElementById('notifCountText');
+      const list = document.getElementById('notifList');
+
+      if (urgent.length > 0) {
+        badge.textContent = urgent.length;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+      countText.textContent = `${urgent.length} تنبيه`;
+
+      if (urgent.length === 0) {
+        list.innerHTML = `<div class="p-6 text-center text-sm text-slatebrand-400">لا توجد التزامات متأخرة أو مستحقة خلال 7 أيام 🎉</div>`;
+        return;
+      }
+
+      list.innerHTML = urgent.slice(0, 12).map(inst => {
+        const st = getInstallmentStatus(inst);
+        return `
+          <div class="p-3.5 hover:bg-slatebrand-50 transition-colors flex items-start justify-between gap-2">
+            <div>
+              <div class="text-sm font-bold text-slatebrand-700">${inst.name}</div>
+              <div class="text-xs text-slatebrand-400 mt-0.5">${getBranchName(inst.branchId)} • ${formatDateDisplay(inst.dueDate)}</div>
+              <span class="inline-block mt-1.5 text-[11px] px-2 py-0.5 rounded-full border font-semibold ${st.badge}">${st.label}</span>
+            </div>
+            <div class="text-left shrink-0">
+              <div class="text-sm font-bold text-slatebrand-800">${formatSAR(inst.amount)}</div>
+              <button onclick="window.app.togglePaid('${inst.id}')" class="mt-1.5 text-xs font-bold text-burdah-600 hover:underline">تم السداد</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ================= NAVIGATION & RENDERING =================
+    function updateActiveNav() {
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isActive = btn.dataset.nav === state.route;
+        if (isActive) {
+          btn.className = 'nav-btn shrink-0 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5 sm:gap-2 bg-white text-burdah-600 shadow-sm border border-burdah-100';
+        } else {
+          btn.className = 'nav-btn shrink-0 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 sm:gap-2 text-slatebrand-500 hover:text-burdah-600 hover:bg-white/60';
+        }
+      });
+    }
+
+    function renderCurrentPage() {
+      updateActiveNav();
+      const container = document.getElementById('pageContent');
+      if (!container) return;
+
+      if (state.route === 'home') container.innerHTML = renderHomePage();
+      else if (state.route === 'branch') container.innerHTML = renderBranchPage();
+      else if (state.route === 'all') container.innerHTML = renderAllObligationsPage();
+      else if (state.route === 'reports') {
+        container.innerHTML = renderReportsPage();
+        setTimeout(renderCharts, 50);
+      }
+      else if (state.route === 'settings') container.innerHTML = renderSettingsPage();
+
+      lucide.createIcons();
+    }
+
+    // ---- 1. HOME PAGE ----
+    function renderHomePage() {
+      const windowItems = getDueWindowInstallments();
+      const totalDue = windowItems.reduce((s, i) => s + Number(i.amount || 0), 0);
+      const totalPaid = windowItems.filter(i => i.isPaid).reduce((s, i) => s + Number(i.amount || 0), 0);
+      const totalUnpaid = windowItems.filter(i => !i.isPaid).reduce((s, i) => s + Number(i.amount || 0), 0);
+      const today = getTodayRiyadh();
+      const overdueCount = windowItems.filter(i => !i.isPaid && diffDays(i.dueDate, today) < 0).length;
+      const upcomingCount = windowItems.filter(i => !i.isPaid && diffDays(i.dueDate, today) >= 0).length;
+
+      // Filter Logs
+      const lf = state.filters.logs;
+      const filteredLogs = state.logs.filter(l => {
+        if (lf.search && !(`${l.obligationName} ${l.branchName} ${l.actionType}`.toLowerCase().includes(lf.search.toLowerCase()))) return false;
+        if (lf.branchId && l.branchId !== lf.branchId) return false;
+        if (lf.action && l.actionType !== lf.action) return false;
+        if (lf.date && !l.timestamp?.startsWith(lf.date)) return false;
+        return true;
+      }).slice(0, 15);
+
+      return `
+        <div class="space-y-8">
+          <!-- Section 1: Upcoming Obligations -->
+          <section class="bg-white rounded-3xl p-5 sm:p-6 card-shadow border border-slatebrand-100">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+              <div>
+                <h2 class="text-xl font-bold text-slatebrand-800 flex items-center gap-2">
+                  <span class="w-2.5 h-7 rounded-full bg-burdah-400"></span>
+                  الالتزامات القادمة
+                </h2>
+                <p class="text-xs text-slatebrand-400 mt-1 mr-4">
+                  تعرض الالتزامات المتأخرة والمستحقة خلال مدة التنبيه المحددة (${state.settings.alertDays} يوم)
+                </p>
+              </div>
+              <button onclick="window.app.navigate('all')" class="self-start sm:self-auto px-4 py-2 rounded-xl bg-burdah-50 hover:bg-burdah-100 text-burdah-700 text-sm font-bold transition-colors flex items-center gap-1.5 border border-burdah-200/70">
+                عرض جميع الالتزامات
+                <i data-lucide="arrow-left" class="w-4 h-4"></i>
+              </button>
+            </div>
+
+            ${windowItems.length === 0 ? `
+              <div class="py-12 px-4 text-center bg-slatebrand-50/70 rounded-2xl border border-dashed border-slatebrand-200">
+                <div class="w-12 h-12 rounded-2xl bg-white text-burdah-500 flex items-center justify-center mx-auto mb-3 shadow-sm">
+                  <i data-lucide="calendar-plus" class="w-6 h-6"></i>
+                </div>
+                <p class="text-slatebrand-700 font-bold text-sm mb-1">لا توجد التزامات قادمة حالياً</p>
+                <p class="text-slatebrand-400 text-xs mb-4">ابدأ بإضافة أول فرع وتصنيف ثم أضف التزاماتك المالية المجدولة.</p>
+                <button onclick="window.app.openObligationModal()" class="px-4 py-2 rounded-xl bg-burdah-400 hover:bg-burdah-600 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm">
+                  <i data-lucide="plus" class="w-4 h-4"></i> إضافة أول التزام مالي
+                </button>
+              </div>
+            ` : `
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                ${windowItems.map(inst => renderInstallmentCard(inst)).join('')}
+              </div>
+            `}
+          </section>
+
+          <!-- Section 2: Financial Summary (5 Stat Cards) -->
+          <section>
+            <h2 class="text-lg font-bold text-slatebrand-800 mb-4 flex items-center gap-2">
+              <i data-lucide="pie-chart" class="w-5 h-5 text-burdah-500"></i>
+              الملخص المالي السريع (خلال الفترة المحددة)
+            </h2>
+            <div class="grid grid-cols-2 lg:grid-cols-5 gap-3.5 sm:gap-4">
+              ${renderStatCard('إجمالي المستحق', formatSAR(totalDue), 'wallet', 'text-slatebrand-700', 'bg-slatebrand-100')}
+              ${renderStatCard('المبالغ المسددة', formatSAR(totalPaid), 'check-circle-2', 'text-burdah-600', 'bg-burdah-50')}
+              ${renderStatCard('غير المسددة', formatSAR(totalUnpaid), 'clock', 'text-amber-600', 'bg-amber-50')}
+              ${renderStatCard('التزامات متأخرة', overdueCount + ' التزام', 'alert-octagon', 'text-red-600', 'bg-red-50')}
+              ${renderStatCard('التزامات قادمة', upcomingCount + ' التزام', 'calendar-clock', 'text-sky-600', 'bg-sky-50')}
+            </div>
+          </section>
+
+          <!-- Section 3: Branches Grid -->
+          <section>
+            <div class="flex items-center justify-between mb-4">
+              <h2 class="text-lg font-bold text-slatebrand-800 flex items-center gap-2">
+                <i data-lucide="store" class="w-5 h-5 text-burdah-500"></i>
+                الفروع
+              </h2>
+              <button onclick="window.app.navigate('settings')" class="text-xs font-bold text-burdah-600 hover:underline flex items-center gap-1">
+                <i data-lucide="settings-2" class="w-3.5 h-3.5"></i> إدارة الفروع
+              </button>
+            </div>
+            ${state.branches.length === 0 ? `
+              <div class="bg-white rounded-3xl p-10 text-center card-shadow border border-dashed border-slatebrand-200">
+                <div class="w-12 h-12 rounded-2xl bg-burdah-50 text-burdah-500 flex items-center justify-center mx-auto mb-3">
+                  <i data-lucide="store" class="w-6 h-6"></i>
+                </div>
+                <p class="text-slatebrand-700 font-bold text-sm mb-1">لا توجد فروع مسجلة بعد</p>
+                <p class="text-slatebrand-400 text-xs mb-4">أضف فروع مغاسل بُردة من صفحة الإعدادات للبدء بتنظيم الالتزامات.</p>
+                <button onclick="window.app.navigate('settings')" class="px-4 py-2 rounded-xl bg-burdah-400 hover:bg-burdah-600 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm">
+                  <i data-lucide="plus" class="w-4 h-4"></i> إضافة أول فرع
+                </button>
+              </div>
+            ` : `
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                ${state.branches.map(branch => {
+                  const items = state.installments.filter(i => !i.archived && i.branchId === branch.id);
+                  const unpaidItems = items.filter(i => !i.isPaid);
+                  const paidItems = items.filter(i => i.isPaid);
+                  const totalAmount = unpaidItems.reduce((s, i) => s + Number(i.amount || 0), 0);
+                  return `
+                    <div onclick="window.app.openBranch('${branch.id}')" class="bg-white rounded-3xl p-5 card-shadow card-shadow-hover border border-slatebrand-100 cursor-pointer transition-all group">
+                      <div class="flex items-center justify-between mb-4">
+                        <div class="flex items-center gap-3">
+                          <div class="w-11 h-11 rounded-2xl bg-burdah-50 text-burdah-600 flex items-center justify-center group-hover:bg-burdah-400 group-hover:text-white transition-colors">
+                            <i data-lucide="building-2" class="w-5 h-5"></i>
+                          </div>
+                          <div>
+                            <h3 class="font-bold text-slatebrand-800 text-base">${branch.name}</h3>
+                            <p class="text-xs text-slatebrand-400">${items.length} دفعة / التزام مسجل</p>
+                          </div>
+                        </div>
+                        <i data-lucide="chevron-left" class="w-5 h-5 text-slatebrand-300 group-hover:text-burdah-500 transition-colors"></i>
+                      </div>
+                      <div class="bg-slatebrand-50 rounded-2xl p-3.5 mb-3 flex items-center justify-between">
+                        <span class="text-xs font-medium text-slatebrand-500">إجمالي المبالغ غير المسددة</span>
+                        <span class="text-base font-bold text-slatebrand-800">${formatSAR(totalAmount)}</span>
+                      </div>
+                      <div class="flex items-center justify-between text-xs font-semibold">
+                        <span class="flex items-center gap-1.5 text-amber-600 bg-amber-50 px-2.5 py-1 rounded-lg">
+                          <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> ${unpaidItems.length} غير مسدد
+                        </span>
+                        <span class="flex items-center gap-1.5 text-burdah-700 bg-burdah-50 px-2.5 py-1 rounded-lg">
+                          <span class="w-1.5 h-1.5 rounded-full bg-burdah-500"></span> ${paidItems.length} مسدد
+                        </span>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            `}
+          </section>
+
+          <!-- Section 4: Activity Audit Log -->
+          <section class="bg-white rounded-3xl p-5 sm:p-6 card-shadow border border-slatebrand-100">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-4">
+              <h2 class="text-lg font-bold text-slatebrand-800 flex items-center gap-2">
+                <i data-lucide="history" class="w-5 h-5 text-burdah-500"></i>
+                سجل العمليات
+              </h2>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <input type="text" placeholder="بحث في السجل..." value="${lf.search}" oninput="window.app.setLogFilter('search', this.value)" class="px-3 py-1.5 rounded-xl border border-slatebrand-200 text-xs outline-none focus:border-burdah-400" />
+                <select onchange="window.app.setLogFilter('branchId', this.value)" class="px-3 py-1.5 rounded-xl border border-slatebrand-200 text-xs bg-white outline-none">
+                  <option value="">كل الفروع</option>
+                  ${state.branches.map(b => `<option value="${b.id}" ${lf.branchId === b.id ? 'selected' : ''}>${b.name}</option>`).join('')}
+                </select>
+                <select onchange="window.app.setLogFilter('action', this.value)" class="px-3 py-1.5 rounded-xl border border-slatebrand-200 text-xs bg-white outline-none">
+                  <option value="">كل العمليات</option>
+                  <option value="تأكيد سداد" ${lf.action === 'تأكيد سداد' ? 'selected' : ''}>تأكيد سداد</option>
+                  <option value="إلغاء سداد" ${lf.action === 'إلغاء سداد' ? 'selected' : ''}>إلغاء سداد</option>
+                  <option value="إضافة التزام" ${lf.action === 'إضافة التزام' ? 'selected' : ''}>إضافة التزام</option>
+                  <option value="تعديل التزام" ${lf.action === 'تعديل التزام' ? 'selected' : ''}>تعديل التزام</option>
+                  <option value="أرشفة التزام" ${lf.action === 'أرشفة التزام' ? 'selected' : ''}>أرشفة التزام</option>
+                </select>
+                <input type="date" value="${lf.date}" onchange="window.app.setLogFilter('date', this.value)" class="px-3 py-1.5 rounded-xl border border-slatebrand-200 text-xs outline-none" />
+              </div>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-right border-collapse min-w-[640px]">
+                <thead>
+                  <tr class="text-xs text-slatebrand-400 border-b border-slatebrand-100">
+                    <th class="pb-3 font-semibold">العملية</th>
+                    <th class="pb-3 font-semibold">الالتزام</th>
+                    <th class="pb-3 font-semibold">الفرع</th>
+                    <th class="pb-3 font-semibold">التصنيف</th>
+                    <th class="pb-3 font-semibold">المبلغ</th>
+                    <th class="pb-3 font-semibold">المستخدم</th>
+                    <th class="pb-3 font-semibold">التاريخ والوقت</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slatebrand-100 text-sm">
+                  ${filteredLogs.length === 0 ? `
+                    <tr><td colspan="7" class="py-8 text-center text-slatebrand-400 text-sm">لا توجد عمليات مطابقة للبحث</td></tr>
+                  ` : filteredLogs.map(log => `
+                    <tr class="hover:bg-slatebrand-50/70 transition-colors">
+                      <td class="py-3">
+                        <span class="px-2.5 py-1 rounded-lg text-xs font-bold ${
+                          log.actionType === 'تأكيد سداد' ? 'bg-burdah-50 text-burdah-700' :
+                          log.actionType === 'إلغاء سداد' ? 'bg-amber-50 text-amber-700' :
+                          log.actionType === 'أرشفة التزام' ? 'bg-red-50 text-red-700' :
+                          'bg-slatebrand-100 text-slatebrand-600'
+                        }">${log.actionType}</span>
+                      </td>
+                      <td class="py-3 font-semibold text-slatebrand-700">${log.obligationName}</td>
+                      <td class="py-3 text-slatebrand-500 text-xs">${log.branchName}</td>
+                      <td class="py-3 text-slatebrand-500 text-xs">${log.categoryName}</td>
+                      <td class="py-3 font-bold text-slatebrand-700">${log.amount > 0 ? formatSAR(log.amount) : '-'}</td>
+                      <td class="py-3 text-slatebrand-500 text-xs">${log.userName}</td>
+                      <td class="py-3 text-slatebrand-400 text-xs" dir="ltr">${formatDateTimeRiyadh(log.timestamp)}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    function renderStatCard(label, value, icon, textColor, bgColor) {
+      return `
+        <div class="bg-white rounded-2xl p-4 card-shadow border border-slatebrand-100 flex flex-col justify-between gap-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slatebrand-500">${label}</span>
+            <div class="w-8 h-8 rounded-xl ${bgColor} ${textColor} flex items-center justify-center shrink-0">
+              <i data-lucide="${icon}" class="w-4 h-4"></i>
+            </div>
+          </div>
+          <div class="text-lg sm:text-xl font-bold ${textColor}">${value}</div>
+        </div>
+      `;
+    }
+
+    function renderInstallmentCard(inst) {
+      const st = getInstallmentStatus(inst);
+      const cat = getCategory(inst.categoryId);
+      return `
+        <div class="bg-white rounded-2xl p-4 border border-slatebrand-100 border-r-4 ${st.border} hover:border-burdah-200 transition-all flex flex-col justify-between gap-3 shadow-sm">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h4 class="font-bold text-slatebrand-800 text-sm sm:text-base">${inst.name}</h4>
+                ${inst.isRecurring ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-slatebrand-100 text-slatebrand-500 font-semibold">${RECURRENCE_LABELS[inst.recurrenceType] || 'متكرر'}</span>` : ''}
+              </div>
+              <div class="flex items-center gap-2 text-xs text-slatebrand-400 mt-1 flex-wrap">
+                <span class="flex items-center gap-1"><i data-lucide="store" class="w-3 h-3"></i> ${getBranchName(inst.branchId)}</span>
+                <span>•</span>
+                <span class="flex items-center gap-1"><i data-lucide="${cat.icon || 'tag'}" class="w-3 h-3"></i> ${cat.name}</span>
+              </div>
+            </div>
+            <div class="text-left shrink-0">
+              <div class="text-base font-bold text-slatebrand-800">${formatSAR(inst.amount)}</div>
+              <div class="text-[11px] text-slatebrand-400 mt-0.5">${formatDateDisplay(inst.dueDate)}</div>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 pt-2.5 border-t border-slatebrand-100">
+            <span class="text-[11px] px-2.5 py-1 rounded-full border font-bold ${st.badge}">${st.label}</span>
+            <div class="flex items-center gap-1.5">
+              <button onclick="window.app.openEditInstallment('${inst.id}')" class="p-1.5 rounded-lg text-slatebrand-400 hover:bg-slatebrand-100 hover:text-slatebrand-700" title="تعديل">
+                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+              </button>
+              <button onclick="window.app.togglePaid('${inst.id}')" class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+                inst.isPaid
+                  ? 'bg-slatebrand-100 hover:bg-amber-100 text-slatebrand-600 hover:text-amber-700'
+                  : 'bg-burdah-400 hover:bg-burdah-600 text-white shadow-sm'
+              }">
+                <i data-lucide="${inst.isPaid ? 'undo-2' : 'check'}" class="w-3.5 h-3.5"></i>
+                ${inst.isPaid ? 'تراجع' : 'تم السداد'}
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // ---- 2. BRANCH DETAIL PAGE ----
+    function renderBranchPage() {
+      const branch = state.branches.find(b => b.id === state.activeBranchId);
+      if (!branch) { state.route = 'home'; return renderHomePage(); }
+
+      const items = state.installments.filter(i => !i.archived && i.branchId === branch.id);
+      const unpaidTotal = items.filter(i => !i.isPaid).reduce((s, i) => s + Number(i.amount || 0), 0);
+      const paidTotal = items.filter(i => i.isPaid).reduce((s, i) => s + Number(i.amount || 0), 0);
+
+      // Group by category
+      const groups = state.categories.map(cat => ({
+        category: cat,
+        items: items.filter(i => i.categoryId === cat.id).sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+      })).filter(g => g.items.length > 0);
+
+      return `
+        <div class="space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white rounded-3xl p-5 sm:p-6 card-shadow border border-slatebrand-100">
+            <div class="flex items-center gap-3">
+              <button onclick="window.app.navigate('home')" class="p-2.5 rounded-xl bg-slatebrand-50 hover:bg-slatebrand-100 text-slatebrand-600">
+                <i data-lucide="arrow-right" class="w-5 h-5"></i>
+              </button>
+              <div>
+                <h1 class="text-xl font-bold text-slatebrand-800">${branch.name}</h1>
+                <p class="text-xs text-slatebrand-400 mt-0.5">${items.length} التزام / دفعة مسجلة</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-3 flex-wrap">
+              <div class="px-4 py-2 rounded-2xl bg-amber-50 text-amber-700 text-xs font-bold">غير المسدد: ${formatSAR(unpaidTotal)}</div>
+              <div class="px-4 py-2 rounded-2xl bg-burdah-50 text-burdah-700 text-xs font-bold">المسدد: ${formatSAR(paidTotal)}</div>
+              <button onclick="window.app.openObligationModal({ branchId: '${branch.id}' })" class="px-4 py-2.5 rounded-xl bg-burdah-400 hover:bg-burdah-600 text-white text-sm font-bold flex items-center gap-1.5 shadow-sm">
+                <i data-lucide="plus" class="w-4 h-4"></i> إضافة التزام للفرع
+              </button>
+            </div>
+          </div>
+
+          ${groups.length === 0 ? `
+            <div class="bg-white rounded-3xl p-12 text-center border border-dashed border-slatebrand-200">
+              <p class="text-slatebrand-500 font-medium">لا توجد التزامات مسجلة في هذا الفرع بعد.</p>
+            </div>
+          ` : groups.map(g => `
+            <section class="bg-white rounded-3xl p-5 sm:p-6 card-shadow border border-slatebrand-100">
+              <div class="flex items-center justify-between mb-4 pb-3 border-b border-slatebrand-100">
+                <h3 class="font-bold text-slatebrand-800 flex items-center gap-2">
+                  <span class="w-9 h-9 rounded-xl flex items-center justify-center text-white" style="background:${g.category.color || '#8AC25A'}">
+                    <i data-lucide="${g.category.icon || 'tag'}" class="w-4 h-4"></i>
+                  </span>
+                  قسم ${g.category.name}
+                  <span class="text-xs font-semibold text-slatebrand-400">(${g.items.length})</span>
+                </h3>
+                <button onclick="window.app.openObligationModal({ branchId: '${branch.id}', categoryId: '${g.category.id}' })" class="text-xs font-bold text-burdah-600 hover:underline">+ إضافة في ${g.category.name}</button>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                ${g.items.map(inst => renderInstallmentCard(inst)).join('')}
+              </div>
+            </section>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    // ---- 3. ALL OBLIGATIONS PAGE ----
+    function renderAllObligationsPage() {
+      const f = state.filters.all;
+      const filtered = state.installments.filter(inst => {
+        if (f.status === 'archived' && !inst.archived) return false;
+        if (f.status !== 'archived' && inst.archived) return false;
+        if (f.search && !inst.name.toLowerCase().includes(f.search.toLowerCase())) return false;
+        if (f.branchId && inst.branchId !== f.branchId) return false;
+        if (f.categoryId && inst.categoryId !== f.categoryId) return false;
+        if (f.fromDate && inst.dueDate < f.fromDate) return false;
+        if (f.toDate && inst.dueDate > f.toDate) return false;
+        if (f.status && f.status !== 'archived') {
+          const st = getInstallmentStatus(inst).key;
+          if (st !== f.status) return false;
+        }
+        return true;
+      }).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+
+      return `
+        <div class="space-y-6">
+          <div class="bg-white rounded-3xl p-5 sm:p-6 card-shadow border border-slatebrand-100">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+              <div>
+                <h1 class="text-xl font-bold text-slatebrand-800">إدارة جميع الالتزامات والدفعات</h1>
+                <p class="text-xs text-slatebrand-400 mt-0.5">إجمالي النتائج: ${filtered.length} دفعة</p>
+              </div>
+              <button onclick="window.app.openObligationModal()" class="px-4 py-2.5 rounded-xl bg-burdah-400 hover:bg-burdah-600 text-white text-sm font-bold flex items-center gap-1.5 shadow-sm">
+                <i data-lucide="plus" class="w-4 h-4"></i> إضافة التزام مالي
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 mb-5">
+              <input type="text" placeholder="بحث باسم الالتزام..." value="${f.search}" oninput="window.app.setAllFilter('search', this.value)" class="lg:col-span-2 px-3.5 py-2 rounded-xl border border-slatebrand-200 text-sm outline-none focus:border-burdah-400" />
+              <select onchange="window.app.setAllFilter('branchId', this.value)" class="px-3 py-2 rounded-xl border border-slatebrand-200 text-sm bg-white outline-none">
+                <option value="">كل الفروع</option>
+                ${state.branches.map(b => `<option value="${b.id}" ${f.branchId === b.id ? 'selected' : ''}>${b.name}</option>`).join('')}
+              </select>
+              <select onchange="window.app.setAllFilter('categoryId', this.value)" class="px-3 py-2 rounded-xl border border-slatebrand-200 text-sm bg-white outline-none">
+                <option value="">كل التصنيفات</option>
+                ${state.categories.map(c => `<option value="${c.id}" ${f.categoryId === c.id ? 'selected' : ''}>${c.name}</option>`).join('')}
+              </select>
+              <select onchange="window.app.setAllFilter('status', this.value)" class="px-3 py-2 rounded-xl border border-slatebrand-200 text-sm bg-white outline-none">
+                <option value="">كل الحالات</option>
+                <option value="overdue" ${f.status === 'overdue' ? 'selected' : ''}>متأخر</option>
+                <option value="due" ${f.status === 'due' ? 'selected' : ''}>مستحق قريباً</option>
+                <option value="upcoming" ${f.status === 'upcoming' ? 'selected' : ''}>غير مستحق بعد</option>
+                <option value="paid" ${f.status === 'paid' ? 'selected' : ''}>تم السداد</option>
+                <option value="archived" ${f.status === 'archived' ? 'selected' : ''}>مؤرشف / ملغي</option>
+              </select>
+              <button onclick="window.app.resetAllFilters()" class="px-3 py-2 rounded-xl bg-slatebrand-100 hover:bg-slatebrand-200 text-slatebrand-600 text-xs font-bold">إعادة تعيين</button>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-right border-collapse min-w-[780px]">
+                <thead>
+                  <tr class="text-xs text-slatebrand-400 border-b border-slatebrand-100">
+                    <th class="pb-3 font-semibold">اسم الالتزام</th>
+                    <th class="pb-3 font-semibold">الفرع</th>
+                    <th class="pb-3 font-semibold">التصنيف</th>
+                    <th class="pb-3 font-semibold">التكرار</th>
+                    <th class="pb-3 font-semibold">المبلغ</th>
+                    <th class="pb-3 font-semibold">الاستحقاق</th>
+                    <th class="pb-3 font-semibold">الحالة</th>
+                    <th class="pb-3 font-semibold text-left">إجراءات</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slatebrand-100 text-sm">
+                  ${filtered.length === 0 ? `
+                    <tr><td colspan="8" class="py-10 text-center text-slatebrand-400">لا توجد التزامات مطابقة</td></tr>
+                  ` : filtered.map(inst => {
+                    const st = getInstallmentStatus(inst);
+                    const cat = getCategory(inst.categoryId);
+                    return `
+                      <tr class="hover:bg-slatebrand-50/70 transition-colors">
+                        <td class="py-3 font-bold text-slatebrand-800">${inst.name}</td>
+                        <td class="py-3 text-xs text-slatebrand-600">${getBranchName(inst.branchId)}</td>
+                        <td class="py-3 text-xs text-slatebrand-600">${cat.name}</td>
+                        <td class="py-3 text-xs text-slatebrand-500">${RECURRENCE_LABELS[inst.recurrenceType] || 'غير متكرر'}</td>
+                        <td class="py-3 font-bold text-slatebrand-800">${formatSAR(inst.amount)}</td>
+                        <td class="py-3 text-xs text-slatebrand-600">${formatDateDisplay(inst.dueDate)}</td>
+                        <td class="py-3"><span class="text-[11px] px-2.5 py-1 rounded-full border font-bold ${st.badge}">${st.label}</span></td>
+                        <td class="py-3 text-left">
+                          <div class="inline-flex items-center gap-1">
+                            ${!inst.archived ? `
+                              <button onclick="window.app.togglePaid('${inst.id}')" class="px-2.5 py-1 rounded-lg text-xs font-bold ${inst.isPaid ? 'bg-slatebrand-100 text-slatebrand-600' : 'bg-burdah-400 text-white hover:bg-burdah-600'}">${inst.isPaid ? 'تراجع' : 'تم السداد'}</button>
+                              <button onclick="window.app.openScheduleModal('${inst.masterId}')" class="p-1.5 rounded-lg text-slatebrand-500 hover:bg-slatebrand-100" title="جدول الدفعات"><i data-lucide="calendar-range" class="w-4 h-4"></i></button>
+                              <button onclick="window.app.openEditInstallment('${inst.id}')" class="p-1.5 rounded-lg text-slatebrand-500 hover:bg-slatebrand-100" title="تعديل"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                              <button onclick="window.app.archiveInstallment('${inst.id}')" class="p-1.5 rounded-lg text-red-400 hover:bg-red-50 hover:text-red-600" title="أرشفة"><i data-lucide="archive" class="w-4 h-4"></i></button>
+                            ` : `<span class="text-xs text-slatebrand-400">مؤرشف</span>`}
+                          </div>
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // ---- 4. REPORTS PAGE ----
+    function renderReportsPage() {
+      const rf = state.filters.reports;
+      const active = state.installments.filter(i => {
+        if (i.archived) return false;
+        if (rf.branchId && i.branchId !== rf.branchId) return false;
+        if (rf.fromDate && i.dueDate < rf.fromDate) return false;
+        if (rf.toDate && i.dueDate > rf.toDate) return false;
+        return true;
+      });
+      const totalAll = active.reduce((s, i) => s + Number(i.amount || 0), 0);
+      const totalPaid = active.filter(i => i.isPaid).reduce((s, i) => s + Number(i.amount || 0), 0);
+      const totalUnpaid = active.filter(i => !i.isPaid).reduce((s, i) => s + Number(i.amount || 0), 0);
+      const today = getTodayRiyadh();
+      const totalOverdue = active.filter(i => !i.isPaid && diffDays(i.dueDate, today) < 0).reduce((s, i) => s + Number(i.amount || 0), 0);
+
+      return `
+        <div class="space-y-6">
+          <div class="bg-white rounded-3xl p-5 sm:p-6 card-shadow border border-slatebrand-100 flex flex-col lg:flex-row lg:items-center justify-between gap-4 no-print">
+            <div>
+              <h1 class="text-xl font-bold text-slatebrand-800">التقارير المالية</h1>
+              <p class="text-xs text-slatebrand-400 mt-0.5">تحليل شامل للالتزامات حسب الفروع والتصنيفات وحالة السداد</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select onchange="window.app.setReportFilter('branchId', this.value)" class="px-3 py-2 rounded-xl border border-slatebrand-200 text-xs bg-white outline-none">
+                <option value="">كل الفروع</option>
+                ${state.branches.map(b => `<option value="${b.id}" ${rf.branchId === b.id ? 'selected' : ''}>${b.name}</option>`).join('')}
+              </select>
+              <input type="date" value="${rf.fromDate}" onchange="window.app.setReportFilter('fromDate', this.value)" class="px-3 py-2 rounded-xl border border-slatebrand-200 text-xs outline-none" />
+              <input type="date" value="${rf.toDate}" onchange="window.app.setReportFilter('toDate', this.value)" class="px-3 py-2 rounded-xl border border-slatebrand-200 text-xs outline-none" />
+              <button onclick="window.app.exportExcel()" class="px-4 py-2 rounded-xl bg-burdah-500 hover:bg-burdah-600 text-white text-xs font-bold flex items-center gap-1.5">
+                <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> تصدير Excel
+              </button>
+              <button onclick="window.print()" class="px-4 py-2 rounded-xl bg-slatebrand-700 hover:bg-slatebrand-800 text-white text-xs font-bold flex items-center gap-1.5">
+                <i data-lucide="printer" class="w-4 h-4"></i> طباعة / PDF
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            ${renderStatCard('إجمالي الالتزامات', formatSAR(totalAll), 'wallet', 'text-slatebrand-800', 'bg-slatebrand-100')}
+            ${renderStatCard('إجمالي المسدد', formatSAR(totalPaid), 'check-circle-2', 'text-burdah-600', 'bg-burdah-50')}
+            ${renderStatCard('إجمالي غير المسدد', formatSAR(totalUnpaid), 'clock', 'text-amber-600', 'bg-amber-50')}
+            ${renderStatCard('إجمالي المتأخر', formatSAR(totalOverdue), 'alert-triangle', 'text-red-600', 'bg-red-50')}
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div class="bg-white rounded-3xl p-5 card-shadow border border-slatebrand-100">
+              <h3 class="font-bold text-slatebrand-800 mb-4 text-sm">إجمالي الالتزامات لكل فرع</h3>
+              <div class="h-64"><canvas id="chartBranches"></canvas></div>
+            </div>
+            <div class="bg-white rounded-3xl p-5 card-shadow border border-slatebrand-100">
+              <h3 class="font-bold text-slatebrand-800 mb-4 text-sm">توزيع الالتزامات حسب التصنيف</h3>
+              <div class="h-64"><canvas id="chartCategories"></canvas></div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderCharts() {
+      const rf = state.filters.reports;
+      const active = state.installments.filter(i => {
+        if (i.archived) return false;
+        if (rf.branchId && i.branchId !== rf.branchId) return false;
+        if (rf.fromDate && i.dueDate < rf.fromDate) return false;
+        if (rf.toDate && i.dueDate > rf.toDate) return false;
+        return true;
+      });
+
+      const bCtx = document.getElementById('chartBranches');
+      if (bCtx) {
+        if (state.charts.branch) state.charts.branch.destroy();
+        const labels = state.branches.map(b => b.name);
+        const data = state.branches.map(b => active.filter(i => i.branchId === b.id).reduce((s, i) => s + Number(i.amount || 0), 0));
+        state.charts.branch = new Chart(bCtx, {
+          type: 'bar',
+          data: { labels, datasets: [{ label: 'المبلغ (ر.س)', data, backgroundColor: '#8AC25A', borderRadius: 10 }] },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+        });
+      }
+
+      const cCtx = document.getElementById('chartCategories');
+      if (cCtx) {
+        if (state.charts.category) state.charts.category.destroy();
+        const usedCats = state.categories.map(c => ({
+          name: c.name, color: c.color || '#8AC25A',
+          total: active.filter(i => i.categoryId === c.id).reduce((s, i) => s + Number(i.amount || 0), 0)
+        })).filter(x => x.total > 0);
+        state.charts.category = new Chart(cCtx, {
+          type: 'doughnut',
+          data: { labels: usedCats.map(x => x.name), datasets: [{ data: usedCats.map(x => x.total), backgroundColor: usedCats.map(x => x.color) }] },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+        });
+      }
+    }
+
+    // ---- 5. SETTINGS PAGE ----
+    function renderSettingsPage() {
+      return `
+        <div class="space-y-6">
+          <div class="bg-white rounded-3xl p-5 sm:p-6 card-shadow border border-slatebrand-100">
+            <h2 class="text-lg font-bold text-slatebrand-800 mb-1 flex items-center gap-2">
+              <i data-lucide="bell-ring" class="w-5 h-5 text-burdah-500"></i>
+              مدة التنبيه بالالتزامات القادمة
+            </h2>
+            <p class="text-xs text-slatebrand-400 mb-4">تنعكس المدة المختارة تلقائياً على قسم "الالتزامات القادمة" في الصفحة الرئيسية.</p>
+            <div class="flex flex-wrap items-center gap-2.5">
+              ${[7, 15, 30, 60, 90].map(d => `
+                <button onclick="window.app.saveAlertDays(${d})" class="px-4 py-2 rounded-xl text-sm font-bold border transition-all ${
+                  Number(state.settings.alertDays) === d
+                    ? 'bg-burdah-400 text-white border-burdah-400 shadow-sm'
+                    : 'bg-white text-slatebrand-600 border-slatebrand-200 hover:border-burdah-300'
+                }">${d} يوم</button>
+              `).join('')}
+              <div class="flex items-center gap-2 mr-auto">
+                <input type="number" id="customAlertInput" min="1" max="365" value="${state.settings.alertDays}" class="w-24 px-3 py-2 rounded-xl border border-slatebrand-200 text-sm outline-none focus:border-burdah-400" />
+                <button onclick="window.app.saveAlertDays(document.getElementById('customAlertInput').value)" class="px-4 py-2 rounded-xl bg-slatebrand-700 hover:bg-slatebrand-800 text-white text-xs font-bold">حفظ مدة مخصصة</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- Branches Management -->
+            <div class="bg-white rounded-3xl p-5 sm:p-6 card-shadow border border-slatebrand-100">
+              <h2 class="text-lg font-bold text-slatebrand-800 mb-4 flex items-center gap-2">
+                <i data-lucide="store" class="w-5 h-5 text-burdah-500"></i>
+                إدارة الفروع
+              </h2>
+              <form onsubmit="window.app.addBranch(event)" class="flex gap-2 mb-4">
+                <input type="text" id="newBranchName" required placeholder="اسم الفرع الجديد..." class="flex-1 px-3.5 py-2 rounded-xl border border-slatebrand-200 text-sm outline-none focus:border-burdah-400" />
+                <button type="submit" class="px-4 py-2 rounded-xl bg-burdah-400 hover:bg-burdah-600 text-white text-sm font-bold shrink-0">إضافة</button>
+              </form>
+              <div class="divide-y divide-slatebrand-100">
+                ${state.branches.map(b => `
+                  <div class="py-3 flex items-center justify-between gap-2">
+                    <span class="font-semibold text-slatebrand-700 text-sm">${b.name}</span>
+                    <div class="flex items-center gap-1">
+                      <button onclick="window.app.renameBranch('${b.id}', '${b.name}')" class="p-1.5 rounded-lg text-slatebrand-400 hover:bg-slatebrand-100 hover:text-slatebrand-700"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                      <button onclick="window.app.deleteBranch('${b.id}')" class="p-1.5 rounded-lg text-red-400 hover:bg-red-50 hover:text-red-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            <!-- Categories Management -->
+            <div class="bg-white rounded-3xl p-5 sm:p-6 card-shadow border border-slatebrand-100">
+              <h2 class="text-lg font-bold text-slatebrand-800 mb-4 flex items-center gap-2">
+                <i data-lucide="tags" class="w-5 h-5 text-burdah-500"></i>
+                إدارة أنواع الالتزامات المالية
+              </h2>
+              <form onsubmit="window.app.addCategory(event)" class="flex gap-2 mb-4">
+                <input type="text" id="newCategoryName" required placeholder="تصنيف جديد..." class="flex-1 px-3.5 py-2 rounded-xl border border-slatebrand-200 text-sm outline-none focus:border-burdah-400" />
+                <button type="submit" class="px-4 py-2 rounded-xl bg-burdah-400 hover:bg-burdah-600 text-white text-sm font-bold shrink-0">إضافة</button>
+              </form>
+              <div class="divide-y divide-slatebrand-100 max-h-80 overflow-y-auto">
+                ${state.categories.map(c => `
+                  <div class="py-2.5 flex items-center justify-between gap-2">
+                    <span class="font-semibold text-slatebrand-700 text-sm flex items-center gap-2">
+                      <span class="w-2.5 h-2.5 rounded-full" style="background:${c.color || '#8AC25A'}"></span>
+                      ${c.name}
+                    </span>
+                    <button onclick="window.app.deleteCategory('${c.id}')" class="p-1.5 rounded-lg text-red-400 hover:bg-red-50 hover:text-red-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // ================= PUBLIC APP ACTIONS =================
+    window.app = {
+      navigate(route) {
+        state.route = route;
+        document.getElementById('notifDropdown').classList.add('hidden');
+        renderCurrentPage();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      },
+
+      openBranch(branchId) {
+        state.activeBranchId = branchId;
+        state.route = 'branch';
+        renderCurrentPage();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      },
+
+      toggleNotifications() {
+        document.getElementById('notifDropdown').classList.toggle('hidden');
+      },
+
+      closeModal(id) {
+        document.getElementById(id).classList.add('hidden');
+      },
+
+      setLogFilter(k, v) { state.filters.logs[k] = v; renderCurrentPage(); },
+      setAllFilter(k, v) { state.filters.all[k] = v; renderCurrentPage(); },
+      resetAllFilters() { state.filters.all = { search: '', branchId: '', categoryId: '', status: '', fromDate: '', toDate: '' }; renderCurrentPage(); },
+      setReportFilter(k, v) { state.filters.reports[k] = v; renderCurrentPage(); },
+
+      toggleRecurrenceFields() {
+        const checked = document.getElementById('obIsRecurring').checked;
+        document.getElementById('recurrenceFields').classList.toggle('hidden', !checked);
+      },
+
+      toggleCustomRecurrence() {
+        const val = document.getElementById('obRecurrenceType').value;
+        document.getElementById('customDaysWrapper').classList.toggle('hidden', val !== 'custom');
+      },
+
+      openObligationModal(defaults = {}) {
+        if (state.branches.length === 0 || state.categories.length === 0) {
+          showToast('يرجى إضافة فرع وتصنيف واحد على الأقل من صفحة الإعدادات أولاً', 'info');
+          this.navigate('settings');
+          return;
+        }
+        document.getElementById('obligationForm').reset();
+        document.getElementById('obEditMode').value = 'create';
+        document.getElementById('obEditMasterId').value = '';
+        document.getElementById('obEditInstallmentId').value = '';
+        document.getElementById('obModalTitle').textContent = 'إضافة التزام مالي جديد';
+        document.getElementById('editScopeBox').classList.add('hidden');
+        document.getElementById('recurrenceSection').classList.remove('hidden');
+        document.getElementById('recurrenceFields').classList.add('hidden');
+
+        document.getElementById('obCategory').innerHTML = state.categories.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+        document.getElementById('obBranch').innerHTML = state.branches.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
+        document.getElementById('obDueDate').value = getTodayRiyadh();
+
+        if (defaults.branchId) document.getElementById('obBranch').value = defaults.branchId;
+        if (defaults.categoryId) document.getElementById('obCategory').value = defaults.categoryId;
+
+        document.getElementById('obligationModal').classList.remove('hidden');
+        lucide.createIcons();
+      },
+
+      openEditInstallment(instId) {
+        const inst = state.installments.find(i => i.id === instId);
+        if (!inst) return;
+        this.openObligationModal();
+        document.getElementById('obEditMode').value = 'edit';
+        document.getElementById('obEditMasterId').value = inst.masterId;
+        document.getElementById('obEditInstallmentId').value = inst.id;
+        document.getElementById('obModalTitle').textContent = 'تعديل الالتزام المالي';
+        document.getElementById('obName').value = inst.name;
+        document.getElementById('obCategory').value = inst.categoryId;
+        document.getElementById('obBranch').value = inst.branchId;
+        document.getElementById('obAmount').value = inst.amount;
+        document.getElementById('obDueDate').value = inst.dueDate;
+        document.getElementById('obNotes').value = inst.notes || '';
+        document.getElementById('recurrenceSection').classList.add('hidden');
+        if (inst.isRecurring) {
+          document.getElementById('editScopeBox').classList.remove('hidden');
+        }
+      },
+
+      async submitObligation(e) {
+        e.preventDefault();
+        const mode = document.getElementById('obEditMode').value;
+        const name = document.getElementById('obName').value.trim();
+        const categoryId = document.getElementById('obCategory').value;
+        const branchId = document.getElementById('obBranch').value;
+        const amount = Number(document.getElementById('obAmount').value);
+        const dueDate = document.getElementById('obDueDate').value;
+        const notes = document.getElementById('obNotes').value.trim();
+        const cat = getCategory(categoryId);
+
+        try {
+          if (mode === 'create') {
+            const isRecurring = document.getElementById('obIsRecurring').checked;
+            const recurrenceType = isRecurring ? document.getElementById('obRecurrenceType').value : 'none';
+            const customDays = Number(document.getElementById('obCustomDays').value || 30);
+            const count = isRecurring ? Number(document.getElementById('obInstallmentCount').value || 12) : 1;
+
+            const masterRef = await addDoc(colRef('obligations'), {
+              name, categoryId, branchId, amount, nextDueDate: dueDate, notes,
+              isRecurring, recurrenceType, customDays, archived: false, createdAt: new Date().toISOString()
+            });
+
+            const dates = isRecurring ? generateRecurrenceDates(dueDate, recurrenceType, customDays, count) : [dueDate];
+            for (const d of dates) {
+              await addDoc(colRef('installments'), {
+                masterId: masterRef.id, name, categoryId, branchId, amount, dueDate: d, notes,
+                isRecurring, recurrenceType, isPaid: false, paidAt: null, archived: false, createdAt: new Date().toISOString()
+              });
+            }
+            await addLog('إضافة التزام', { obligationName: `${name} (${dates.length} دفعة)`, amount, branchId, categoryName: cat.name });
+            showToast('تم حفظ الالتزام وتوليد الدفعات بنجاح');
+          } else {
+            const instId = document.getElementById('obEditInstallmentId').value;
+            const masterId = document.getElementById('obEditMasterId').value;
+            const scope = document.querySelector('input[name="editScope"]:checked')?.value || 'single';
+            if (scope === 'single') {
+              await updateDoc(docRef('installments', instId), { name, categoryId, branchId, amount, dueDate, notes });
+            } else {
+              const target = state.installments.find(i => i.id === instId);
+              const future = state.installments.filter(i => i.masterId === masterId && !i.isPaid && !i.archived && i.dueDate >= target.dueDate);
+              for (const fi of future) {
+                await updateDoc(docRef('installments', fi.id), { name, categoryId, branchId, amount, notes });
+              }
+              await updateDoc(docRef('obligations', masterId), { name, categoryId, branchId, amount, notes });
+            }
+            await addLog('تعديل التزام', { obligationName: name, amount, branchId, categoryName: cat.name });
+            showToast('تم تحديث الالتزام بنجاح');
+          }
+          this.closeModal('obligationModal');
+        } catch (err) {
+          console.error(err);
+          showToast('حدث خطأ أثناء الحفظ', 'error');
+        }
+      },
+
+      async togglePaid(instId) {
+        const inst = state.installments.find(i => i.id === instId);
+        if (!inst) return;
+        const newPaid = !inst.isPaid;
+        const cat = getCategory(inst.categoryId);
+        try {
+          await updateDoc(docRef('installments', instId), {
+            isPaid: newPaid,
+            paidAt: newPaid ? new Date().toISOString() : null
+          });
+          await addLog(newPaid ? 'تأكيد سداد' : 'إلغاء سداد', {
+            obligationName: inst.name,
+            amount: inst.amount,
+            branchId: inst.branchId,
+            categoryName: cat.name
+          });
+          showToast(newPaid ? 'تم تأكيد السداد وتسجيل العملية ✅' : 'تم إلغاء تأكيد السداد وتسجيل التراجع');
+        } catch (err) {
+          console.error(err);
+          showToast('تعذر تحديث حالة السداد', 'error');
+        }
+      },
+
+      archiveInstallment(instId) {
+        const inst = state.installments.find(i => i.id === instId);
+        if (!inst) return;
+        openConfirm('أرشفة الالتزام', `هل أنت متأكد من أرشفة "${inst.name}"؟ لن يتم حذفه نهائياً ويمكنك الاطلاع عليه من الأرشيف.`, async () => {
+          await updateDoc(docRef('installments', instId), { archived: true });
+          await addLog('أرشفة التزام', { obligationName: inst.name, amount: inst.amount, branchId: inst.branchId, categoryName: getCategory(inst.categoryId).name });
+          showToast('تمت أرشفة الالتزام بأمان');
+        });
+      },
+
+      openScheduleModal(masterId) {
+        const items = state.installments.filter(i => i.masterId === masterId).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+        if (items.length === 0) return;
+        document.getElementById('scheduleModalTitle').textContent = `جدول دفعات: ${items[0].name}`;
+        document.getElementById('scheduleModalSub').textContent = `${getBranchName(items[0].branchId)} • ${items.length} دفعة`;
+        document.getElementById('scheduleModalBody').innerHTML = items.map(inst => renderInstallmentCard(inst)).join('');
+        document.getElementById('scheduleModal').classList.remove('hidden');
+        lucide.createIcons();
+      },
+
+      async saveAlertDays(days) {
+        const num = Math.max(1, Math.min(365, Number(days || 30)));
+        await setDoc(docRef('settings', 'general'), { ...state.settings, alertDays: num });
+        showToast(`تم تحديث مدة التنبيه إلى ${num} يوم`);
+      },
+
+      async addBranch(e) {
+        e.preventDefault();
+        const input = document.getElementById('newBranchName');
+        const name = input.value.trim();
+        if (!name) return;
+        await addDoc(colRef('branches'), { name, archived: false, createdAt: new Date().toISOString() });
+        input.value = '';
+        showToast('تمت إضافة الفرع بنجاح');
+      },
+
+      async renameBranch(id, oldName) {
+        const input = prompt('أدخل الاسم الجديد للفرع:', oldName);
+        if (input && input.trim() && input.trim() !== oldName) {
+          await updateDoc(docRef('branches', id), { name: input.trim() });
+          showToast('تم تعديل اسم الفرع');
+        }
+      },
+
+      deleteBranch(id) {
+        const linked = state.installments.filter(i => !i.archived && i.branchId === id).length;
+        if (linked > 0) {
+          showToast(`لا يمكن حذف الفرع لوجود ${linked} التزام مرتبط به`, 'error');
+          return;
+        }
+        openConfirm('أرشفة الفرع', 'هل تريد أرشفة هذا الفرع؟', async () => {
+          await updateDoc(docRef('branches', id), { archived: true });
+          showToast('تمت أرشفة الفرع');
+        });
+      },
+
+      async addCategory(e) {
+        e.preventDefault();
+        const input = document.getElementById('newCategoryName');
+        const name = input.value.trim();
+        if (!name) return;
+        await addDoc(colRef('categories'), { name, icon: 'tag', color: '#8AC25A', archived: false });
+        input.value = '';
+        showToast('تمت إضافة التصنيف الجديد');
+      },
+
+      deleteCategory(id) {
+        const linked = state.installments.filter(i => !i.archived && i.categoryId === id).length;
+        if (linked > 0) {
+          showToast(`لا يمكن حذف التصنيف لوجود ${linked} التزام مرتبط به`, 'error');
+          return;
+        }
+        openConfirm('حذف التصنيف', 'هل تريد أرشفة هذا التصنيف؟', async () => {
+          await updateDoc(docRef('categories', id), { archived: true });
+          showToast('تمت أرشفة التصنيف');
+        });
+      },
+
+      exportExcel() {
+        const rows = state.installments.filter(i => !i.archived).map(i => ({
+          'اسم الالتزام': i.name,
+          'الفرع': getBranchName(i.branchId),
+          'التصنيف': getCategory(i.categoryId).name,
+          'المبلغ (ر.س)': i.amount,
+          'تاريخ الاستحقاق': i.dueDate,
+          'الحالة': getInstallmentStatus(i).label,
+          'تاريخ السداد الفعلي': i.paidAt ? formatDateTimeRiyadh(i.paidAt) : '-'
+        }));
+        const ws = XLSX.utils.json_to_sheet(rows);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'الالتزامات المالية');
+        XLSX.writeFile(wb, `مغاسل_بردة_الالتزامات_${getTodayRiyadh()}.xlsx`);
+        showToast('تم تصدير ملف Excel بنجاح');
+      }
+    };
+
+    // Close notification dropdown on outside click
+    document.addEventListener('click', (e) => {
+      const wrap = document.getElementById('notifWrapper');
+      if (wrap && !wrap.contains(e.target)) {
+        document.getElementById('notifDropdown').classList.add('hidden');
+      }
+    });
+
+    window.addEventListener('load', initFirebase);
+  </script>
+</body>
+</html>
