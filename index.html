@@ -93,6 +93,12 @@
       box-shadow: 0 8px 24px rgba(123, 179, 72, 0.12);
       transform: translateY(-2px);
     }
+    .hidden { display: none !important; }
+    body:not(.authenticated) #appHeader,
+    body:not(.authenticated) #appMain,
+    body:not(.authenticated) #appFooter {
+      display: none !important;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -135,7 +141,7 @@
       <form id="loginForm" onsubmit="window.app.login(event)" class="space-y-4">
         <div>
           <label for="loginUsername" class="block text-xs font-bold text-slatebrand-600 mb-1.5">اسم المستخدم</label>
-          <input id="loginUsername" name="username" type="text" autocomplete="username" required placeholder="admin" class="w-full px-3.5 py-3 rounded-xl border border-slatebrand-200 focus:border-burdah-400 focus:ring-2 focus:ring-burdah-100 outline-none text-sm" />
+          <input id="loginUsername" name="username" type="text" autocomplete="username" required value="admin" readonly aria-readonly="true" class="w-full px-3.5 py-3 rounded-xl border border-slatebrand-200 bg-slatebrand-50 text-slatebrand-700 outline-none text-sm" />
         </div>
         <div>
           <label for="loginPassword" class="block text-xs font-bold text-slatebrand-600 mb-1.5">كلمة المرور</label>
@@ -162,7 +168,7 @@
   <div id="toastContainer" class="fixed bottom-5 left-5 z-[90] flex flex-col gap-2 max-w-sm w-full px-4 pointer-events-none no-print"></div>
 
   <!-- Top Navigation Bar -->
-  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slatebrand-100 no-print">
+  <header id="appHeader" class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slatebrand-100 no-print">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="flex items-center justify-between h-20 gap-3">
         <!-- Right: Logo & Brand Title -->
@@ -251,12 +257,12 @@
   </header>
 
   <!-- Main Content Area -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 print-full">
+  <main id="appMain" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 print-full">
     <div id="pageContent" class="fade-in"></div>
   </main>
 
   <!-- Footer -->
-  <footer class="border-t border-slatebrand-100 bg-white py-4 mt-10 no-print">
+  <footer id="appFooter" class="border-t border-slatebrand-100 bg-white py-4 mt-10 no-print">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slatebrand-400">
       <div>© <span id="currentYear">2026</span> مغاسل بُردة (BURDAH LAUNDRY) – نظام إدارة الالتزامات المالية المجدولة</div>
       <div class="flex items-center gap-3">
@@ -441,6 +447,9 @@
     let auth = null;
     let currentUser = null;
     let signInWithEmailAndPassword = null;
+    let reauthenticateWithCredential = null;
+    let updatePassword = null;
+    let EmailAuthProvider = null;
     let signOut = null;
     let onAuthStateChanged = null;
     let firebaseReady = false;
@@ -727,6 +736,9 @@
         auth = authSdk.getAuth(app);
         db = firestoreSdk.getFirestore(app);
         signInWithEmailAndPassword = authSdk.signInWithEmailAndPassword;
+        reauthenticateWithCredential = authSdk.reauthenticateWithCredential;
+        updatePassword = authSdk.updatePassword;
+        EmailAuthProvider = authSdk.EmailAuthProvider;
         signOut = authSdk.signOut;
         onAuthStateChanged = authSdk.onAuthStateChanged;
         ({ collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc } = firestoreSdk);
@@ -1416,6 +1428,20 @@
             </div>
           </div>
 
+          <div class="bg-white rounded-3xl p-5 sm:p-6 card-shadow border border-slatebrand-100">
+            <h2 class="text-lg font-bold text-slatebrand-800 mb-1 flex items-center gap-2">
+              <i data-lucide="key-round" class="w-5 h-5 text-burdah-500"></i>
+              تغيير كلمة مرور المشرف
+            </h2>
+            <p class="text-xs text-slatebrand-400 mb-4">يتم التغيير مباشرة عبر Firebase Authentication ولا يتم حفظ كلمة المرور في الموقع.</p>
+            <form onsubmit="window.app.changePassword(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <input type="password" id="adminCurrentPassword" required autocomplete="current-password" placeholder="كلمة المرور الحالية" class="px-3.5 py-2.5 rounded-xl border border-slatebrand-200 text-sm outline-none focus:border-burdah-400" />
+              <input type="password" id="adminNewPassword" required minlength="6" autocomplete="new-password" placeholder="كلمة المرور الجديدة" class="px-3.5 py-2.5 rounded-xl border border-slatebrand-200 text-sm outline-none focus:border-burdah-400" />
+              <input type="password" id="adminConfirmPassword" required minlength="6" autocomplete="new-password" placeholder="تأكيد كلمة المرور الجديدة" class="px-3.5 py-2.5 rounded-xl border border-slatebrand-200 text-sm outline-none focus:border-burdah-400" />
+              <button id="changePasswordBtn" type="submit" class="sm:col-span-3 justify-self-start px-5 py-2.5 rounded-xl bg-burdah-500 hover:bg-burdah-600 text-white text-sm font-bold">تغيير كلمة المرور</button>
+            </form>
+          </div>
+
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <!-- Branches Management -->
             <div class="bg-white rounded-3xl p-5 sm:p-6 card-shadow border border-slatebrand-100">
@@ -1469,6 +1495,50 @@
 
     // ================= PUBLIC APP ACTIONS =================
     window.app = {
+      async changePassword(event) {
+        event.preventDefault();
+        if (!currentUser || currentUser.email?.toLowerCase() !== ADMIN_EMAIL) {
+          showToast('يلزم تسجيل الدخول بحساب المشرف لتغيير كلمة المرور.', 'error');
+          return;
+        }
+
+        const currentPassword = document.getElementById('adminCurrentPassword').value;
+        const newPassword = document.getElementById('adminNewPassword').value;
+        const confirmPassword = document.getElementById('adminConfirmPassword').value;
+        if (newPassword.length < 6) {
+          showToast('يجب أن تتكون كلمة المرور الجديدة من 6 أحرف على الأقل.', 'error');
+          return;
+        }
+        if (newPassword !== confirmPassword) {
+          showToast('كلمتا المرور الجديدتان غير متطابقتين.', 'error');
+          return;
+        }
+
+        const button = document.getElementById('changePasswordBtn');
+        button.disabled = true;
+        button.textContent = 'جارٍ التحديث...';
+        try {
+          const credential = EmailAuthProvider.credential(ADMIN_EMAIL, currentPassword);
+          await reauthenticateWithCredential(currentUser, credential);
+          await updatePassword(currentUser, newPassword);
+          document.getElementById('adminCurrentPassword').value = '';
+          document.getElementById('adminNewPassword').value = '';
+          document.getElementById('adminConfirmPassword').value = '';
+          showToast('تم تغيير كلمة مرور المشرف بنجاح.');
+        } catch (error) {
+          console.error('Password change failed:', error);
+          const message = error?.code === 'auth/wrong-password'
+            ? 'كلمة المرور الحالية غير صحيحة.'
+            : error?.code === 'auth/requires-recent-login'
+              ? 'انتهت جلسة المصادقة. سجّل الخروج ثم الدخول مجدداً ثم أعد المحاولة.'
+              : 'تعذر تغيير كلمة المرور. حاول مجدداً.';
+          showToast(message, 'error');
+        } finally {
+          button.disabled = false;
+          button.textContent = 'تغيير كلمة المرور';
+        }
+      },
+
       async login(event) {
         event.preventDefault();
         const username = document.getElementById('loginUsername').value.trim().toLowerCase();
